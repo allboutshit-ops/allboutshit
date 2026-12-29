@@ -1,0 +1,259 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vintage Camera</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#221a2b;color:#fff4e2;font:15px system-ui,sans-serif;text-align:center}
+main{max-width:520px;margin:auto;padding:12px}
+h1{font:italic 28px Georgia,serif;margin:4px 0 10px;color:#ffc56b}
+#view{width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:16px}
+#info{margin:8px 0;min-height:20px}
+.bar{display:flex;justify-content:center;align-items:center;gap:20px;margin:10px 0}
+button,label{font:inherit;color:inherit;background:#3a2d49;border:0;border-radius:20px;padding:9px 14px;cursor:pointer}
+button:focus-visible,label:focus-within{outline:3px solid #fff}
+#shot{width:68px;height:68px;border-radius:50%;background:#ff5a4e;border:5px solid #fff4e2}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:26vh;overflow-y:auto}
+#list button{border-radius:10px;padding:10px 4px;font-size:13px}
+#list button[aria-pressed=true]{background:#ffc56b;color:#221a2b;font-weight:700}
+#styles{gap:5px;flex-wrap:wrap}
+#styles button{padding:7px 12px;font-size:13px}
+#styles button[aria-pressed=true]{background:#fff4e2;color:#221a2b}
+#file{position:absolute;opacity:0;width:1px}
+[hidden]{display:none!important}
+</style>
+
+<main>
+  <h1>Vintage Camera</h1>
+  <canvas id="view" width="540" height="540"></canvas>
+  <div id="info">Allow camera access</div>
+  <div class="bar" id="live">
+    <label>Gallery<input type="file" id="file" accept="image/*"></label>
+    <button id="shot" aria-label="Take photo"></button>
+    <button id="flip">Flip</button>
+  </div>
+  <div class="bar" id="done" hidden>
+    <button id="retake">Retake</button>
+    <button id="save">Save photo</button>
+  </div>
+  <div class="bar" id="styles"></div>
+  <div id="list"></div>
+</main>
+
+<script>
+// name, brightness, contrast, saturation, fade, red, green, blue, effects
+// effects: g = grain, v = vignette, l = light leak, d = date stamp
+const F = `Original,1,1,1,0,0,0,0
+Retro Warm,1.03,.95,.85,.08,18,6,-14,g
+Faded 70s,1.05,.85,.75,.14,20,8,-18,gv
+Old Postcard,1.08,.88,.35,.12,26,14,-10,gv
+Sepia,1,1,0,.05,36,14,-18,g
+Antique,.98,.95,.2,.1,42,20,-22,gv
+Dusty Album,1.04,.82,.6,.16,14,8,-4,g
+80s Pop,1.05,1.12,1.3,.06,14,-4,10,gl
+90s Disposable,1.1,1.15,1.15,.05,16,4,-8,gvd
+Grandpa's Roll,1,.92,.7,.1,22,8,-16,gvd
+Sun Bleached,1.18,.85,.7,.14,16,10,-6,l
+Expired Film,1.02,.95,.8,.12,8,20,-10,gl
+Golden Hour,1.06,1.02,1.1,.03,26,10,-22,l
+Honey,1.07,1,1.05,.05,24,14,-20
+Peach,1.1,.93,.95,.08,24,6,-6
+Amber Glow,1.02,1.08,1,.03,34,12,-28,v
+Sunset,1,1.1,1.2,.03,30,-2,-12,l
+Caramel,.98,1.05,.85,.06,26,8,-18
+Autumn,1,1.08,1.1,.03,24,-2,-26
+Desert,1.08,1.02,.75,.07,24,12,-14
+Cinnamon,.95,1.1,.9,.04,30,0,-20,v
+Terracotta,1,1.05,.95,.07,32,-4,-18
+Cool Cinema,.98,1.12,.85,.03,-14,2,18,v
+Arctic,1.1,1.02,.8,.05,-18,4,22
+Ocean,1,1.08,1.05,.04,-22,8,20
+Blue Hour,.92,1.08,.9,.06,-12,-2,28,v
+Teal Shade,1,1.15,1.05,.05,-16,12,12
+Moody Blue,.9,1.18,.7,.08,-10,0,20,gv
+Frost,1.14,.92,.7,.1,-8,4,16
+Midnight,.82,1.2,.85,.05,-12,-6,24,v
+Pastel,1.14,.8,.8,.12,8,4,10
+Dreamy,1.12,.82,1,.14,16,0,14,l
+Rose,1.06,.93,.9,.08,20,-4,8
+Blush,1.1,.9,.95,.1,24,0,2
+Lavender,1.05,.92,.85,.1,8,-6,22
+Cotton Candy,1.12,.86,1.15,.1,18,-4,20
+Milk Tea,1.06,.9,.65,.1,20,10,-8
+Cream,1.12,.9,.85,.08,14,10,-4
+Clean Glow,1.12,1.02,1.05,.03,6,3,2
+Airy,1.2,.88,.9,.08,0,3,8
+Vivid,1,1.2,1.45,0,6,0,0
+Pop,1.06,1.28,1.3,0,8,-2,6
+Neon Night,.93,1.25,1.3,.02,8,-12,24,g
+Tropical,1.05,1.12,1.4,.02,8,8,-10
+Emerald,.98,1.1,1.1,.04,-14,16,-4
+Crimson,.96,1.15,1.1,.03,28,-10,-8,v
+Cyber,.96,1.2,1.2,.05,6,-14,30,l
+Moody,.86,1.2,.75,.05,8,0,-6,v
+Forest,.9,1.12,.8,.07,-8,10,-10,v
+Matte,1.02,.85,.85,.16,0,0,0
+Bleach,1.02,1.4,.4,0,0,0,0,g
+Urban,.98,1.18,.6,.05,-4,0,8,g
+Noir,.95,1.4,0,0,0,0,0,gv
+Soft Mono,1.08,.85,0,.1,0,0,0
+Silver,1.05,1.15,0,.04,-4,0,8
+Newspaper,1.1,1.35,0,.08,10,8,0,g
+High Key,1.28,1.05,0,.06,0,0,0
+Charcoal,.78,1.25,0,.04,0,0,0,gv`.split("\n").map(s => s.split(","));
+
+// style: name, brightness, contrast, saturation, extra fade, tint, extra effects
+const S = [
+  ["Classic",1,1,1,0,1,""],
+  ["Soft",1.08,.85,.92,.04,.9,""],
+  ["Bold",.98,1.18,1.25,0,1.2,""],
+  ["Matte",1.01,.9,.82,.13,1,""],
+  ["Film",.96,1.07,.95,.03,1.1,"gv"]];
+let sty = 0, sat = 1, fx = "";
+const label = () => F[cur][0] + (sty ? " · " + S[sty][0] : "");
+const $ = id => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d", { willReadFrequently: true });
+const video = document.createElement("video");
+video.muted = true; video.playsInline = true;
+const small = document.createElement("canvas");
+let cur = 1, photo = null, stream = null, facing = "user", luts, last = 0;
+
+function build() {
+  const [, br, co, sa, fade, r, g, b] = F[cur].map(Number);
+  const [, mb, mc, ms, mf, mt, extra] = S[sty];
+  sat = sa * ms;
+  fx = (F[cur][8] || "") + extra;
+  luts = [r, g, b].map(t => {
+    const a = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) {
+      const x = ((i / 255 - .5) * co * mc + .5) * br * mb + t * mt / 255;
+      a[i] = (fade + mf + x * (1 - fade - mf)) * 255;
+    }
+    return a;
+  });
+}
+
+function copy(src, w, h, max, out, mirror) {
+  const s = Math.min(1, max / Math.max(w, h));
+  out.width = Math.round(w * s); out.height = Math.round(h * s);
+  const c = out.getContext("2d");
+  if (mirror) { c.translate(out.width, 0); c.scale(-1, 1); }
+  c.drawImage(src, 0, 0, out.width, out.height);
+  return out;
+}
+
+function apply(src) {
+  const w = view.width = src.width, h = view.height = src.height;
+  ctx.drawImage(src, 0, 0);
+  const grain = (fx.includes("g") ? 24 : 0) + (sty === 4 ? 20 : 0);
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const clip = v => v < 0 ? 0 : v > 255 ? 255 : v | 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+    const n = grain ? (Math.random() - .5) * grain : 0;
+    for (let j = 0; j < 3; j++) d[i + j] = luts[j][clip(l + (d[i + j] - l) * sat)] + n;
+  }
+  ctx.putImageData(img, 0, 0);
+  if (fx.includes("v")) {
+    const g = ctx.createRadialGradient(w/2, h/2, Math.min(w, h) * .35, w/2, h/2, Math.hypot(w, h) / 2);
+    g.addColorStop(0, "transparent"); g.addColorStop(1, "rgba(0,0,0,.6)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+  if (fx.includes("l")) {
+    const g = ctx.createLinearGradient(0, 0, w * .7, h * .35);
+    g.addColorStop(0, "rgba(255,90,40,.7)"); g.addColorStop(1, "rgba(255,180,60,0)");
+    ctx.globalCompositeOperation = "screen";
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  if (fx.includes("d")) {
+    const t = new Date(), p = n => String(n).padStart(2, "0");
+    ctx.font = `bold ${Math.round(w * .045)}px monospace`;
+    ctx.textAlign = "right"; ctx.fillStyle = "#ff9a2e";
+    ctx.fillText(`${p(t.getDate())} ${p(t.getMonth() + 1)} '${p(t.getFullYear() % 100)}`, w * .95, h * .95);
+  }
+}
+
+function loop(time) {
+  if (!photo && video.videoWidth && time - last > 60) {
+    last = time;
+    apply(copy(video, video.videoWidth, video.videoHeight, 540, small, facing === "user"));
+  }
+  requestAnimationFrame(loop);
+}
+
+async function start() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    video.srcObject = stream;
+    await video.play();
+    $("info").textContent = label();
+  } catch (e) {
+    $("info").textContent = "Camera blocked. Allow it, or use Gallery.";
+  }
+}
+
+function show(p) {
+  photo = p;
+  $("live").hidden = !!p; $("done").hidden = !p;
+  if (p) apply(p);
+}
+
+$("shot").onclick = () => {
+  if (!video.videoWidth) return;
+  show(copy(video, video.videoWidth, video.videoHeight, 1920, document.createElement("canvas"), facing === "user"));
+};
+$("retake").onclick = () => { show(null); if (!stream) start(); };
+$("flip").onclick = () => { facing = facing === "user" ? "environment" : "user"; start(); };
+$("file").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const im = new Image();
+  im.onload = () => {
+    show(copy(im, im.naturalWidth, im.naturalHeight, 1920, document.createElement("canvas")));
+    URL.revokeObjectURL(im.src);
+  };
+  im.onerror = () => $("info").textContent = "Could not open that photo. Try a JPG or PNG.";
+  im.src = URL.createObjectURL(f);
+  e.target.value = "";
+};
+$("save").onclick = () => view.toBlob(b => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(b);
+  a.download = `vintage-${Date.now()}.jpg`;
+  a.click();
+}, "image/jpeg", .92);
+
+F.forEach((f, i) => {
+  const b = document.createElement("button");
+  b.textContent = f[0];
+  b.setAttribute("aria-pressed", i === cur);
+  b.onclick = () => {
+    cur = i; build();
+    [...$("list").children].forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("info").textContent = label();
+    if (photo) apply(photo);
+  };
+  $("list").append(b);
+});
+
+S.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.textContent = s[0];
+  b.setAttribute("aria-pressed", i === sty);
+  b.onclick = () => {
+    sty = i; build();
+    [...$("styles").children].forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("info").textContent = label();
+    if (photo) apply(photo);
+  };
+  $("styles").append(b);
+});
+
+build();
+start();
+requestAnimationFrame(loop);
+</script>
